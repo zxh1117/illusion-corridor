@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-renderer="html2d">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>错位碑廊 · HTML5 Canvas 2D 版 (Illusion Match HTML5)</title>
+  <meta name="description" content="《错位碑廊》纯 HTML5 Canvas 2D 渲染版 — 10 章 100 幕完整关卡，与微信小游戏版及 WebGL 3D 版全同步。" />
+  <link rel="icon" href="assets/icon.jpg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas-webgl" class="stage-canvas hidden"></canvas>
+    <canvas id="game-canvas-2d" class="stage-canvas"></canvas>
+    <canvas id="game-canvas-overlay" class="stage-canvas hidden"></canvas>
+
+    <header class="hud-top">
+      <div class="brand-group">
+        <button class="brand-btn" id="btn-levels" title="打开 10 章 100 幕关卡目录 (L)">
+          <span class="level-badge" id="level-badge">I</span>
+          <span class="title-stack">
+            <h1><span id="level-title">初见错位</span> <span class="caret">▾</span></h1>
+            <p id="level-subtitle">HTML5 Canvas 2D · 矢量等轴视错觉</p>
+          </span>
+        </button>
+      </div>
+
+      <div class="stats-group">
+        <div class="stat-pill" id="pill-moves"><span class="stat-label">步数</span><span class="stat-value" id="moves-value">12</span></div>
+        <div class="stat-pill" id="pill-path"><span class="stat-label" id="path-label">圣路</span><span class="stat-value" id="path-value">0 / 6</span></div>
+        <div class="stat-pill"><span class="stat-label">共鸣</span><span class="stat-value" id="score-value">0</span></div>
+      </div>
+
+      <div class="actions-group">
+        <div class="renderer-switch" role="group" aria-label="渲染引擎切换">
+          <button class="mode-btn" id="btn-mode-webgl">WebGL 3D</button>
+          <button class="mode-btn active" id="btn-mode-html">HTML5 2D</button>
+        </div>
+        <button class="icon-btn" id="btn-postcard" title="保存当前碑廊明信片 PNG (P)">❖</button>
+        <button class="icon-btn" id="btn-sound" title="开关音效 (M)" aria-label="开关音效">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path class="sound-wave" d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path class="sound-wave" d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+        </button>
+        <button class="icon-btn" id="btn-help" title="玩法指引 (?)">?</button>
+      </div>
+    </header>
+
+    <div class="whisper-bar" id="whisper-bar">
+      <span class="whisper-dot"></span>
+      <span id="whisper-text">向右拖动浮桥 1 格，触发跨三层错觉连消！</span>
+    </div>
+
+    <footer class="hud-bottom">
+      <div class="camera-bar">
+        <div class="cam-group">
+          <button class="cam-pill" id="btn-cam-ccw">⟲ 视角</button>
+          <button class="cam-pill" id="btn-zoom-out">−</button>
+          <button class="cam-pill" id="btn-zoom-in">+</button>
+        </div>
+        <button class="cam-pill cam-reset hidden" id="btn-cam-reset">视角 0° · 回正</button>
+        <div class="cam-group">
+          <button class="cam-pill" id="btn-cam-cw">视角 ⟳</button>
+        </div>
+      </div>
+
+      <div class="mech-controls" id="mech-controls"></div>
+
+      <div class="tool-dock">
+        <button class="tool-btn" id="tool-hammer"><span class="tool-icon">✦</span><span class="tool-label">星锤</span><span class="tool-badge" id="badge-hammer">3</span></button>
+        <button class="tool-btn" id="tool-hand"><span class="tool-icon">⇄</span><span class="tool-label">神手</span><span class="tool-badge" id="badge-hand">3</span></button>
+        <button class="tool-btn" id="tool-shuffle"><span class="tool-icon">✧</span><span class="tool-label">洗牌</span><span class="tool-badge" id="badge-shuffle">3</span></button>
+        <button class="tool-btn" id="tool-hint"><span class="tool-icon">◈</span><span class="tool-label">提示</span></button>
+        <button class="tool-btn" id="tool-restart"><span class="tool-icon">↺</span><span class="tool-label">重来</span></button>
+      </div>
+    </footer>
+
+    <div class="modal-backdrop hidden" id="levels-modal">
+      <div class="modal-card levels-card">
+        <div class="levels-header">
+          <h2 id="chapter-heading">第一章 · 初入碑廊</h2>
+          <span class="levels-progress" id="levels-progress">已通 0 / 100</span>
+        </div>
+        <div class="chapter-tabs" id="chapter-tabs"></div>
+        <div class="stage-grid" id="stage-grid"></div>
+        <div class="modal-buttons"><button class="btn-secondary" id="btn-close-levels">关闭目录</button></div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop hidden" id="result-modal">
+      <div class="modal-card">
+        <div class="modal-emblem" id="modal-emblem">✦</div>
+        <h2 id="modal-title">碑廊已通</h2>
+        <p class="modal-desc" id="modal-desc"></p>
+        <div class="modal-metrics" id="modal-metrics"></div>
+        <div class="modal-buttons" id="modal-buttons"></div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop hidden" id="help-modal">
+      <div class="modal-card help-card">
+        <div class="modal-emblem">◈</div>
+        <h2>错位碑廊 · HTML5 2D 玩法指引</h2>
+        <ul class="help-list">
+          <li><strong>眼前相连，即是相邻</strong>：拖动金色浮桥、升降垂直碑柱或旋转尖塔，让不同高度的同色音块拼成一线。</li>
+          <li><strong>灵光返步</strong>：移动机关后直接触发三消将自动返还本次步数！</li>
+          <li><strong>五声音阶琴块</strong>：五种纯色对应 Do / Re / Mi / Sol / La，消除奏出治愈旋律。</li>
+          <li><strong>金色圣路 &amp; 寻光者</strong>：点亮圣路自动引导寻光者前行，直达星碑即通关。</li>
+          <li><strong>双引擎切换</strong>：随时点击右上角切换 <strong>WebGL 3D</strong> 与 <strong>HTML5 2D</strong>，关卡状态完整保留。</li>
+        </ul>
+        <div class="modal-buttons"><button class="btn-primary" id="btn-close-help">继续探索</button></div>
+      </div>
+    </div>
+
+    <div class="recharge-toast hidden" id="recharge-toast">
+      <div id="recharge-text">✦ 星辉充能中…</div>
+      <div class="recharge-bar"><div class="recharge-fill" id="recharge-fill"></div></div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

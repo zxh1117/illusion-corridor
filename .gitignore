@@ -1,0 +1,7 @@
+.DS_Store
+Thumbs.db
+*:Zone.Identifier
+*.log
+node_modules/
+.vscode/
+.idea/

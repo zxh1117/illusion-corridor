@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-renderer="webgl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>错位碑廊 · Illusion Match (WebGL 3D &amp; HTML5)</title>
+  <meta name="description" content="《错位碑廊》纪念碑谷风格视错觉三消解谜游戏 — 10 章 100 幕完整关卡，支持原生 WebGL 3D 与 HTML5 Canvas 2D 双引擎无缝切换。" />
+  <link rel="icon" href="assets/icon.jpg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas-webgl" class="stage-canvas"></canvas>
+    <canvas id="game-canvas-2d" class="stage-canvas hidden"></canvas>
+    <canvas id="game-canvas-overlay" class="stage-canvas"></canvas>
+
+    <!-- Top HUD -->
+    <header class="hud-top">
+      <div class="brand-group">
+        <button class="brand-btn" id="btn-levels" title="打开 10 章 100 幕关卡目录 (L)">
+          <span class="level-badge" id="level-badge">I</span>
+          <span class="title-stack">
+            <h1><span id="level-title">初见错位</span> <span class="caret">▾</span></h1>
+            <p id="level-subtitle">平移浮桥 · 跨层连消</p>
+          </span>
+        </button>
+      </div>
+
+      <div class="stats-group">
+        <div class="stat-pill" id="pill-moves" title="剩余步数">
+          <span class="stat-label">步数</span>
+          <span class="stat-value" id="moves-value">12</span>
+        </div>
+        <div class="stat-pill" id="pill-path" title="圣路点亮进度">
+          <span class="stat-label" id="path-label">圣路</span>
+          <span class="stat-value" id="path-value">0 / 6</span>
+        </div>
+        <div class="stat-pill" title="当前共鸣分">
+          <span class="stat-label">共鸣</span>
+          <span class="stat-value" id="score-value">0</span>
+        </div>
+      </div>
+
+      <div class="actions-group">
+        <div class="renderer-switch" role="group" aria-label="渲染引擎切换">
+          <button class="mode-btn active" id="btn-mode-webgl" title="切换至 WebGL 3D 实时光影引擎">WebGL 3D</button>
+          <button class="mode-btn" id="btn-mode-html" title="切换至 HTML5 Canvas 2D 引擎">HTML5 2D</button>
+        </div>
+        <button class="icon-btn" id="btn-postcard" title="保存当前碑廊明信片 PNG (P)">❖</button>
+        <button class="icon-btn" id="btn-sound" title="开关五声音阶音效 (M)" aria-label="开关音效">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path class="sound-wave" d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path class="sound-wave" d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+        </button>
+        <button class="icon-btn" id="btn-help" title="玩法指引与快捷键 (?)">?</button>
+      </div>
+    </header>
+
+    <!-- Dynamic Poetic Whisper Bar -->
+    <div class="whisper-bar" id="whisper-bar">
+      <span class="whisper-dot"></span>
+      <span id="whisper-text">向右拖动浮桥 1 格，触发跨三层错觉连消！</span>
+    </div>
+
+    <!-- Bottom Interactive Dock -->
+    <footer class="hud-bottom">
+      <div class="camera-bar">
+        <div class="cam-group">
+          <button class="cam-pill" id="btn-cam-ccw" title="左转 90° 自由观察（0 步数，快捷键 Q）">⟲ 视角</button>
+          <button class="cam-pill" id="btn-zoom-out" title="缩小视图">−</button>
+          <button class="cam-pill" id="btn-zoom-in" title="放大视图">+</button>
+        </div>
+
+        <button class="cam-pill cam-reset hidden" id="btn-cam-reset" title="平滑回正至 0° 视错觉视角（空格键）">视角 0° · 回正</button>
+
+        <div class="cam-group">
+          <button class="cam-pill" id="btn-cam-cw" title="右转 90° 自由观察（0 步数，快捷键 E）">视角 ⟳</button>
+        </div>
+      </div>
+
+      <div class="mech-controls" id="mech-controls"></div>
+
+      <div class="tool-dock">
+        <button class="tool-btn" id="tool-hammer" title="星光星锤：破除叠砖/锁链/乌鸦并点亮金路">
+          <span class="tool-icon">✦</span>
+          <span class="tool-label">星锤</span>
+          <span class="tool-badge" id="badge-hammer">3</span>
+        </button>
+        <button class="tool-btn" id="tool-hand" title="神之手：无视距离互换任意两块石砖">
+          <span class="tool-icon">⇄</span>
+          <span class="tool-label">神手</span>
+          <span class="tool-badge" id="badge-hand">3</span>
+        </button>
+        <button class="tool-btn" id="tool-shuffle" title="星阵洗牌：重新排列未锁定音块">
+          <span class="tool-icon">✧</span>
+          <span class="tool-label">洗牌</span>
+          <span class="tool-badge" id="badge-shuffle">3</span>
+        </button>
+        <button class="tool-btn" id="tool-hint" title="寻找灵感提示 (H)">
+          <span class="tool-icon">◈</span>
+          <span class="tool-label">提示</span>
+        </button>
+        <button class="tool-btn" id="tool-restart" title="重置当前关卡 (R)">
+          <span class="tool-icon">↺</span>
+          <span class="tool-label">重来</span>
+        </button>
+      </div>
+    </footer>
+
+    <!-- 10-Chapter, 100-Stage Drawer Modal -->
+    <div class="modal-backdrop hidden" id="levels-modal">
+      <div class="modal-card levels-card">
+        <div class="levels-header">
+          <h2 id="chapter-heading">第一章 · 初入碑廊</h2>
+          <span class="levels-progress" id="levels-progress">已通 0 / 100</span>
+        </div>
+        <div class="chapter-tabs" id="chapter-tabs"></div>
+        <div class="stage-grid" id="stage-grid"></div>
+        <div class="modal-buttons">
+          <button class="btn-secondary" id="btn-close-levels">关闭目录</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Victory / Out-of-Moves Modal -->
+    <div class="modal-backdrop hidden" id="result-modal">
+      <div class="modal-card">
+        <div class="modal-emblem" id="modal-emblem">✦</div>
+        <h2 id="modal-title">碑廊已通</h2>
+        <p class="modal-desc" id="modal-desc">寻光者已跨越视错觉之桥，抵达星碑祭坛。</p>
+        <div class="modal-metrics" id="modal-metrics"></div>
+        <div class="modal-buttons" id="modal-buttons"></div>
+      </div>
+    </div>
+
+    <!-- Help Modal -->
+    <div class="modal-backdrop hidden" id="help-modal">
+      <div class="modal-card help-card">
+        <div class="modal-emblem">◈</div>
+        <h2>错位碑廊 · 玩法指引</h2>
+        <ul class="help-list">
+          <li><strong>眼前相连，即是相邻</strong>：拖动金色浮桥、升降垂直碑柱或旋转尖塔，让不同高度的同色音块在画面中拼成一线，即可触发跨层三消与换位。</li>
+          <li><strong>灵光返步（不耗步数）</strong>：滑动、升降或旋转机关后若<strong>直接触发三消</strong>，将自动返还本次步数！</li>
+          <li><strong>五声音阶琴块</strong>：五种纯色对应 Do / Re / Mi / Sol / La，轻触发声、连消奏出治愈和弦。</li>
+          <li><strong>金色圣路 &amp; 引领寻光者</strong>：消除点亮暗石为金路，寻光者将自动沿金路前行（亦可点击小人手动引导），连通星碑即过关。</li>
+          <li><strong>3D 悬空技能</strong>：4 连凝结<strong>折光棱镜</strong>，L/T 5 连凝结<strong>回响圣钟</strong>，直 5 连凝结<strong>星辰图腾</strong>。</li>
+          <li><strong>WebGL 3D 自由观景</strong>：在空白天空处拖拽可 360° 自由环绕及俯仰观察立体建筑（不耗步数），滚轮缩放，按 <code>Q/E</code> 旋转、<code>Space</code> 回正、<code>H</code> 提示、<code>R</code> 重来。</li>
+        </ul>
+        <div class="modal-buttons">
+          <button class="btn-primary" id="btn-close-help">继续探索</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Starlight Power-up Recharge Toast -->
+    <div class="recharge-toast hidden" id="recharge-toast">
+      <div id="recharge-text">✦ 星辉充能中…</div>
+      <div class="recharge-bar"><div class="recharge-fill" id="recharge-fill"></div></div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

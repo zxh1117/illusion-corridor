@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>100-Stage Automated Audit</title>
+  <style>
+    body { font-family: monospace; background: #121624; color: #e8eef8; padding: 20px; line-height: 1.45; }
+    .ok { color: #58e0b8; font-size: 16px; font-weight: bold; }
+    .fail { color: #ff7b72; font-size: 16px; font-weight: bold; }
+    pre { white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h2>《错位碑廊》10 章 100 幕全自动数学校验</h2>
+  <pre id="out">Running audit...</pre>
+  <script type="module">
+    import { LEVELS } from '../js/levels.js';
+    import { GameEngine } from '../js/engine.js';
+
+    const lines = [];
+    let failures = 0;
+
+    for (const lvl of LEVELS) {
+      const eng = new GameEngine(lvl);
+      const initMatch = eng.findMatches().cells.size;
+      const hint = eng.findHint();
+      const initOverlap = eng.grid.size !== eng.allCells.length;
+
+      // Check portal pairing integrity (every portal letter A/B/C appears exactly twice)
+      const portalCounts = {};
+      for (const c of eng.allCells) {
+        if (c.portal) portalCounts[c.portal] = (portalCounts[c.portal] || 0) + 1;
+      }
+      const badPortals = Object.entries(portalCounts).filter(([, cnt]) => cnt !== 2);
+
+      // Check solvability
+      for (const c of eng.allCells) {
+        c.lit = true; c.crow = false; c.underTiles = []; c.sealLayers = 0;
+      }
+      let solvable = !!eng.findVictoryPath();
+      if (!solvable) {
+        for (const p of eng.platforms) {
+          if ((p.type === 'slider' || p.type === 'elevator') && p.primaryControl !== false) {
+            for (const d of [1, -1]) {
+              if (!eng.canSlide(p.id, d)) continue;
+              eng.commitSlide(p.id, d);
+              if (eng.findVictoryPath()) solvable = true;
+              eng.commitSlide(p.id, -d);
+            }
+          }
+        }
+      }
+
+      const maxStack = Math.max(...lvl.platforms.flatMap(p => p.cells.map(c => 1 + (c.underColors ? c.underColors.length : 0))));
+      const revGrav = lvl.gravityDir === -1;
+
+      const pass = initMatch === 0 && !initOverlap && !!hint && solvable && badPortals.length === 0;
+      if (!pass) failures++;
+      lines.push(
+        `[${pass ? 'PASS' : 'FAIL'}] L${String(lvl.id).padStart(3, '0')} ${lvl.title.padEnd(6, '　')} | c:${lvl.colorCount} m:${lvl.moves} stack:${maxStack} portals:${Object.keys(portalCounts).join('') || '-'} revG:${revGrav ? 'Y' : 'N'} | match0:${initMatch} ovlp:${initOverlap} hint:${hint ? hint.type : 'NONE'} solv:${solvable}`
+      );
+    }
+
+    const summary = `TOTAL LEVELS: ${LEVELS.length} | PASSED: ${LEVELS.length - failures} | FAILED: ${failures}`;
+    document.getElementById('out').innerHTML =
+      `<div class="${failures === 0 ? 'ok' : 'fail'}">${summary}</div>\n` + lines.join('\n');
+    document.title = failures === 0 ? `AUDIT PASS (${LEVELS.length}/100)` : `AUDIT FAIL (${failures} errors)`;
+  </script>
+</body>
+</html>
