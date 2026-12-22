@@ -1647,7 +1647,7 @@ export class IsometricRenderer2D {
     for (const pop of state.popups) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, pop.life * 1.6);
-      ctx.font = `700 ${pop.size || 16}px "PingFang SC", "Noto Sans SC", system-ui, sans-serif`;
+      ctx.font = `700 ${pop.size || 16}px "PingFang SC", "Noto Sans SC", "Hiragino Kaku Gothic ProN", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = 'rgba(20, 26, 44, 0.45)';

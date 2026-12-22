@@ -1,5 +1,5 @@
 // Unified Web Controller for 《错位碑廊》 (Illusion Match)
-// Runs 100% synced 10-Chapter 100-Stage Campaign on BOTH WebGL 3D & HTML5 Canvas 2D Engines!
+// Runs 100% synced 10-Chapter 100-Stage Campaign on WebGL 3D & HTML5 Canvas 2D with zh/en/ja/ko i18n!
 
 import { platform } from './web_platform.js';
 import { LEVELS, TILE_TYPES } from './levels.js';
@@ -7,21 +7,9 @@ import { GameEngine } from './engine.js';
 import { IsometricRenderer2D } from './renderer2d.js';
 import { WebGLMonumentRenderer } from './renderer_webgl.js';
 import { sound } from './audio.js';
+import { i18n, LANGUAGES } from './i18n.js';
 
 const STORAGE_KEY = 'illusion_match_web_save_v2';
-
-const CHAPTERS = [
-  { id: 0, short: '一', title: '第一章 · 初入碑廊', range: [0, 10] },
-  { id: 1, short: '二', title: '第二章 · 镜穹云殿', range: [10, 20] },
-  { id: 2, short: '三', title: '第三章 · 倒悬星海', range: [20, 30] },
-  { id: 3, short: '四', title: '第四章 · 镜像沙海', range: [30, 40] },
-  { id: 4, short: '五', title: '第五章 · 永恒圣穹', range: [40, 50] },
-  { id: 5, short: '六', title: '第六章 · 绯樱浮庭', range: [50, 60] },
-  { id: 6, short: '七', title: '第七章 · 深渊琉璃', range: [60, 70] },
-  { id: 7, short: '八', title: '第八章 · 黄金日晷', range: [70, 80] },
-  { id: 8, short: '九', title: '第九章 · 极夜星辰', range: [80, 90] },
-  { id: 9, short: '十', title: '第十章 · 苍穹神殿', range: [90, 100] }
-];
 
 // --- DOM References ---
 const appEl = document.getElementById('app');
@@ -32,17 +20,22 @@ const canvasOverlay = document.getElementById('game-canvas-overlay');
 const elLevelBadge = document.getElementById('level-badge');
 const elLevelTitle = document.getElementById('level-title');
 const elLevelSubtitle = document.getElementById('level-subtitle');
+const elLabelMoves = document.getElementById('label-moves');
 const elMovesValue = document.getElementById('moves-value');
 const elPillMoves = document.getElementById('pill-moves');
 const elPathLabel = document.getElementById('path-label');
 const elPathValue = document.getElementById('path-value');
 const elPillPath = document.getElementById('pill-path');
+const elLabelScore = document.getElementById('label-score');
 const elScoreValue = document.getElementById('score-value');
 const elWhisperText = document.getElementById('whisper-text');
 const elMechControls = document.getElementById('mech-controls');
 
 const btnModeWebGL = document.getElementById('btn-mode-webgl');
 const btnModeHTML = document.getElementById('btn-mode-html');
+const btnLang = document.getElementById('btn-lang');
+const elLangCurrent = document.getElementById('lang-current');
+const elLangMenu = document.getElementById('lang-menu');
 const btnLevels = document.getElementById('btn-levels');
 const btnPostcard = document.getElementById('btn-postcard');
 const btnSound = document.getElementById('btn-sound');
@@ -59,6 +52,11 @@ const toolHand = document.getElementById('tool-hand');
 const toolShuffle = document.getElementById('tool-shuffle');
 const toolHint = document.getElementById('tool-hint');
 const toolRestart = document.getElementById('tool-restart');
+const lblToolHammer = document.getElementById('label-tool-hammer');
+const lblToolHand = document.getElementById('label-tool-hand');
+const lblToolShuffle = document.getElementById('label-tool-shuffle');
+const lblToolHint = document.getElementById('label-tool-hint');
+const lblToolRestart = document.getElementById('label-tool-restart');
 const badgeHammer = document.getElementById('badge-hammer');
 const badgeHand = document.getElementById('badge-hand');
 const badgeShuffle = document.getElementById('badge-shuffle');
@@ -78,6 +76,8 @@ const modalMetrics = document.getElementById('modal-metrics');
 const modalButtons = document.getElementById('modal-buttons');
 
 const helpModal = document.getElementById('help-modal');
+const elHelpTitle = document.getElementById('help-title');
+const elHelpList = document.getElementById('help-list');
 const btnCloseHelp = document.getElementById('btn-close-help');
 
 const rechargeToast = document.getElementById('recharge-toast');
@@ -119,6 +119,8 @@ const state = {
   handFirstCell: null,
   hint: null,
   whisper: '',
+  whisperKey: null,
+  whisperVars: null,
   movesPulse: 0,
   travelerGreet: 0,
   idleSeconds: 0,
@@ -148,11 +150,10 @@ function persistSave() {
   });
 }
 
-// --- Dual Renderer Management (WebGL 3D <-> HTML5 Canvas 2D Live Hot-Swap) ---
+// --- Dual Renderer Management ---
 
 let renderer = null;
 let webglSupported = true;
-let activeInputCanvas = canvasWebGL;
 
 function determineInitialMode() {
   const params = new URLSearchParams(window.location.search);
@@ -180,7 +181,6 @@ function initRenderer(targetMode) {
       canvasWebGL.classList.remove('hidden');
       canvasOverlay.classList.remove('hidden');
       canvas2D.classList.add('hidden');
-      activeInputCanvas = canvasWebGL;
       actualMode = 'webgl';
     } catch (err) {
       console.warn('WebGL unavailable, falling back to HTML5 Canvas 2D:', err);
@@ -194,7 +194,6 @@ function initRenderer(targetMode) {
     canvas2D.classList.remove('hidden');
     canvasWebGL.classList.add('hidden');
     canvasOverlay.classList.add('hidden');
-    activeInputCanvas = canvas2D;
   }
 
   state.rendererMode = actualMode;
@@ -205,22 +204,13 @@ function initRenderer(targetMode) {
 
   btnModeWebGL.classList.toggle('active', actualMode === 'webgl');
   btnModeHTML.classList.toggle('active', actualMode === 'html2d');
-  if (!webglSupported) {
-    btnModeWebGL.title = '当前设备不支持 WebGL，已自动回退至 HTML5 2D';
-  }
   updateCameraResetUI();
 }
 
 // --- Timing & Easing Helpers ---
-function sleep(ms) {
-  return new Promise((r) => setTimeout(r, ms));
-}
-function easeOutCubic(t) {
-  return 1 - Math.pow(1 - t, 3);
-}
-function easeInOutQuad(t) {
-  return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-}
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+function easeInOutQuad(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
 const nowMs = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
 
 function animate(duration, onUpdate) {
@@ -241,10 +231,106 @@ platform.onLifecycle({
   onShow: () => sound.resume()
 });
 
+// --- I18n UI Refresh ---
+
+function renderLangMenu() {
+  const cur = i18n.getLang();
+  elLangCurrent.textContent = i18n.getLangInfo(cur).label;
+  elLangMenu.innerHTML = '';
+  for (const l of LANGUAGES) {
+    const btn = document.createElement('button');
+    btn.className = 'lang-option' + (l.code === cur ? ' active' : '');
+    btn.setAttribute('role', 'menuitem');
+    btn.dataset.lang = l.code;
+    btn.innerHTML = `<span>${l.fullName}</span><span>${l.code === cur ? '✓' : ''}</span>`;
+    btn.addEventListener('click', () => {
+      sound.ensureContext();
+      sound.playSelect();
+      elLangMenu.classList.add('hidden');
+      i18n.setLang(l.code);
+    });
+    elLangMenu.appendChild(btn);
+  }
+}
+
+function applyStaticTranslations() {
+  const info = i18n.getLangInfo();
+  document.documentElement.lang = info.htmlLang;
+
+  const defMode = document.documentElement.dataset.defaultRenderer;
+  const pathname = window.location.pathname || '';
+  if (pathname.endsWith('webgl.html')) document.title = i18n.t('pageTitleWebGL');
+  else if (pathname.endsWith('html.html') || defMode === 'html2d') document.title = i18n.t('pageTitleHTML');
+  else document.title = i18n.t('pageTitleMain');
+
+  if (elLabelMoves) elLabelMoves.textContent = i18n.t('statMoves');
+  if (elLabelScore) elLabelScore.textContent = i18n.t('statScore');
+
+  btnLevels.title = i18n.t('tipLevels');
+  btnModeWebGL.textContent = i18n.t('btnWebGL');
+  btnModeHTML.textContent = i18n.t('btnHTML');
+  btnModeWebGL.title = i18n.t('tipWebGL');
+  btnModeHTML.title = i18n.t('tipHTML');
+  btnLang.title = i18n.t('tipLang');
+  btnPostcard.title = i18n.t('tipPostcard');
+  btnSound.title = i18n.t('tipSound');
+  btnSound.setAttribute('aria-label', i18n.t('tipSound'));
+  const switchEl = btnModeWebGL.parentElement;
+  if (switchEl) switchEl.setAttribute('aria-label', `${i18n.t('btnWebGL')} / ${i18n.t('btnHTML')}`);
+  btnHelp.title = i18n.t('tipHelp');
+
+  btnCamCCW.textContent = i18n.t('camCCW');
+  btnCamCW.textContent = i18n.t('camCW');
+  btnCamCCW.title = i18n.t('tipCamCCW');
+  btnCamCW.title = i18n.t('tipCamCW');
+  btnCamReset.title = i18n.t('tipCamReset');
+  btnZoomOut.title = i18n.t('tipZoomOut');
+  btnZoomIn.title = i18n.t('tipZoomIn');
+
+  lblToolHammer.textContent = i18n.t('toolHammer');
+  lblToolHand.textContent = i18n.t('toolHand');
+  lblToolShuffle.textContent = i18n.t('toolShuffle');
+  lblToolHint.textContent = i18n.t('toolHint');
+  lblToolRestart.textContent = i18n.t('toolRestart');
+  toolHammer.title = i18n.t('tipHammer');
+  toolHand.title = i18n.t('tipHand');
+  toolShuffle.title = i18n.t('tipShuffle');
+  toolHint.title = i18n.t('tipHint');
+  toolRestart.title = i18n.t('tipRestart');
+
+  btnCloseLevels.textContent = i18n.t('btnCloseDrawer');
+  elHelpTitle.textContent = i18n.t('helpTitle');
+  const helpItems = i18n.t('helpItems') || [];
+  elHelpList.innerHTML = helpItems.map((html) => `<li>${html}</li>`).join('');
+  btnCloseHelp.textContent = i18n.t('btnContinue');
+
+  renderLangMenu();
+
+  // Refresh dynamic whisper, mechanism controls, HUD, and any open modal
+  if (state.whisperKey) {
+    state.whisper = i18n.t(state.whisperKey, state.whisperVars);
+  } else {
+    state.whisper = i18n.getLevelWhisper(engine.config);
+  }
+  elWhisperText.textContent = state.whisper;
+
+  buildMechanismControls();
+  updateHUD();
+  if (!levelsModal.classList.contains('hidden')) renderLevelsDrawer();
+  if (!resultModal.classList.contains('hidden')) {
+    if (state.phase === 'victory') showVictoryModal();
+    else if (state.phase === 'gameover') showGameOverModal();
+  }
+}
+
+i18n.onChange(() => applyStaticTranslations());
+
 // --- HUD Synchronization ---
 
-function setWhisper(text) {
-  state.whisper = text || '';
+function setWhisperKey(key, vars = null) {
+  state.whisperKey = key;
+  state.whisperVars = vars;
+  state.whisper = key ? i18n.t(key, vars) : i18n.getLevelWhisper(engine.config);
   elWhisperText.textContent = state.whisper;
 }
 
@@ -257,28 +343,29 @@ function updateCameraResetUI() {
     btnCamReset.classList.add('hidden');
   } else {
     btnCamReset.classList.remove('hidden');
-    const pitchStr = Math.abs(pitchDeg) >= 2 ? ` · 俯仰 ${pitchDeg > 0 ? '+' : ''}${pitchDeg}°` : '';
-    btnCamReset.textContent = `视角 ${deg}°${pitchStr} · 回正`;
+    const pitchStr = Math.abs(pitchDeg) >= 2
+      ? i18n.t('camPitch', { p: `${pitchDeg > 0 ? '+' : ''}${pitchDeg}` })
+      : '';
+    btnCamReset.textContent = i18n.t('camReset', { deg, pitch: pitchStr });
   }
 }
 
 function updateHUD() {
   const lvl = engine.config;
   elLevelBadge.textContent = lvl.roman;
-  elLevelTitle.textContent = `${lvl.id}. ${lvl.title}`;
-  elLevelSubtitle.textContent = lvl.subtitle;
+  elLevelTitle.textContent = `${lvl.id}. ${i18n.getLevelTitle(lvl)}`;
+  elLevelSubtitle.textContent = i18n.getLevelSubtitle(lvl);
 
   elMovesValue.textContent = `${engine.movesLeft}`;
   elPillMoves.classList.toggle('low-moves', engine.movesLeft <= 3 && engine.movesLeft >= 0);
 
   const prog = engine.getPathProgress();
-  elPathLabel.textContent = engine.gravityDir < 0 ? '倒悬↑' : '圣路';
+  elPathLabel.textContent = engine.gravityDir < 0 ? i18n.t('statRevGrav') : i18n.t('statPath');
   elPathValue.textContent = `${prog.lit} / ${prog.total}`;
   elPillPath.classList.toggle('gold-glow', prog.allSpineLit || engine.gravityDir < 0);
 
   elScoreValue.textContent = `${engine.score}`;
 
-  // Power-up badges & active highlight
   const setBadge = (el, n) => {
     el.textContent = n > 0 ? `${n}` : '+';
     el.classList.toggle('empty', n <= 0);
@@ -305,16 +392,16 @@ function buildMechanismControls() {
 
     const label = document.createElement('span');
     label.className = 'mech-label';
-    label.innerHTML = `<span class="mech-dot"></span>${plat.label}`;
+    label.innerHTML = `<span class="mech-dot"></span>${i18n.getPlatformLabel(plat)}`;
     group.appendChild(label);
 
     const defs = plat.type === 'slider'
       ? (plat.axis === 'q'
-        ? [{ dir: -1, text: '↗ 前移' }, { dir: 1, text: '后移 ↙' }]
-        : [{ dir: -1, text: '↖ 左移' }, { dir: 1, text: '右移 ↘' }])
+        ? [{ dir: -1, text: i18n.t('mechFwd') }, { dir: 1, text: i18n.t('mechBack') }]
+        : [{ dir: -1, text: i18n.t('mechLeft') }, { dir: 1, text: i18n.t('mechRight') }])
       : plat.type === 'elevator'
-        ? [{ dir: -1, text: '▼ 下降' }, { dir: 1, text: '上升 ▲' }]
-        : [{ dir: -1, text: '↺ 逆旋' }, { dir: 1, text: '顺旋 ↻' }];
+        ? [{ dir: -1, text: i18n.t('mechDown') }, { dir: 1, text: i18n.t('mechUp') }]
+        : [{ dir: -1, text: i18n.t('mechRotCCW') }, { dir: 1, text: i18n.t('mechRotCW') }];
 
     for (const d of defs) {
       const btn = document.createElement('button');
@@ -355,16 +442,17 @@ function updateMechanismButtonsState() {
 // --- 10-Chapter, 100-Stage Drawer ---
 
 function renderLevelsDrawer() {
-  const chap = Math.max(0, Math.min(CHAPTERS.length - 1, state.drawerChapter));
-  const curChap = CHAPTERS[chap];
+  const chapters = i18n.getAllChapters();
+  const chap = Math.max(0, Math.min(chapters.length - 1, state.drawerChapter));
+  const curChap = chapters[chap];
   chapterHeading.textContent = curChap.title;
-  levelsProgress.textContent = `已通 ${state.clearedLevels.size} / ${LEVELS.length}`;
+  levelsProgress.textContent = i18n.t('levelsCleared', { cleared: state.clearedLevels.size, total: LEVELS.length });
 
   chapterTabs.innerHTML = '';
-  CHAPTERS.forEach((ch, ci) => {
+  chapters.forEach((ch, ci) => {
     const b = document.createElement('button');
     b.className = 'chapter-tab' + (ci === chap ? ' active' : '');
-    b.textContent = `第${ch.short}章`;
+    b.textContent = i18n.getLang() === 'zh' ? `第${ch.short}章` : ch.short;
     b.addEventListener('click', () => {
       sound.playSelect();
       state.drawerChapter = ci;
@@ -383,8 +471,8 @@ function renderLevelsDrawer() {
     const card = document.createElement('button');
     card.className = 'stage-card' + (isCur ? ' current' : isCleared ? ' cleared' : '');
     card.innerHTML = `
-      <div class="stage-name">${lvl.id}. ${lvl.title}</div>
-      <div class="stage-sub">${lvl.subtitle}</div>
+      <div class="stage-name">${lvl.id}. ${i18n.getLevelTitle(lvl)}</div>
+      <div class="stage-sub">${i18n.getLevelSubtitle(lvl)}</div>
       ${isCleared ? '<span class="stage-check">✓</span>' : ''}
     `;
     card.addEventListener('click', () => {
@@ -402,26 +490,29 @@ function openLevelsDrawer() {
   levelsModal.classList.remove('hidden');
 }
 
-// --- Result Modal (Victory / Out-of-Moves) ---
+// --- Result Modal ---
 
 function showVictoryModal() {
   const hasNext = engine.config.id < LEVELS.length;
   modalEmblem.textContent = '✦';
-  modalTitle.textContent = `${engine.config.roman} · ${engine.config.title} 通关`;
+  modalTitle.textContent = i18n.t('victoryTitle', {
+    roman: engine.config.roman,
+    title: i18n.getLevelTitle(engine.config)
+  });
   modalDesc.textContent = hasNext
-    ? '寻光者已跨越视错觉之桥，抵达星碑祭坛。'
-    : `恭喜通关全部 ${LEVELS.length} 幕奇观！已解锁终极碑廊纪念明信片！`;
+    ? i18n.t('victoryDescNext')
+    : i18n.t('victoryDescAll', { total: LEVELS.length });
 
   modalMetrics.innerHTML = `
-    <div class="metric-box"><div class="metric-val">${engine.score}</div><div class="metric-lbl">共鸣得分</div></div>
-    <div class="metric-box"><div class="metric-val">${engine.movesUsed}</div><div class="metric-lbl">消耗步数</div></div>
-    <div class="metric-box"><div class="metric-val">${engine.illusionMatches}</div><div class="metric-lbl">错觉连消</div></div>
+    <div class="metric-box"><div class="metric-val">${engine.score}</div><div class="metric-lbl">${i18n.t('metricScore')}</div></div>
+    <div class="metric-box"><div class="metric-val">${engine.movesUsed}</div><div class="metric-lbl">${i18n.t('metricMoves')}</div></div>
+    <div class="metric-box"><div class="metric-val">${engine.illusionMatches}</div><div class="metric-lbl">${i18n.t('metricIllusion')}</div></div>
   `;
 
   modalButtons.innerHTML = '';
   const btnNext = document.createElement('button');
   btnNext.className = 'btn-primary';
-  btnNext.textContent = hasNext ? '前往下一幕 →' : '重温第一幕 ↺';
+  btnNext.textContent = hasNext ? i18n.t('btnNextLevel') : i18n.t('btnReplayFirst');
   btnNext.addEventListener('click', () => {
     sound.playSelect();
     resultModal.classList.add('hidden');
@@ -433,7 +524,7 @@ function showVictoryModal() {
 
   const btnSave = document.createElement('button');
   btnSave.className = 'btn-gold';
-  btnSave.textContent = '❖ 保存明信片';
+  btnSave.textContent = i18n.t('btnSavePostcard');
   btnSave.addEventListener('click', () => {
     sound.playSelect();
     exportPostcard();
@@ -441,7 +532,7 @@ function showVictoryModal() {
 
   const btnReplay = document.createElement('button');
   btnReplay.className = 'btn-secondary';
-  btnReplay.textContent = '↺ 重玩本关';
+  btnReplay.textContent = i18n.t('btnReplay');
   btnReplay.addEventListener('click', () => {
     sound.playSelect();
     resultModal.classList.add('hidden');
@@ -458,32 +549,32 @@ function showGameOverModal() {
   const remain = Math.max(1, prog.total - prog.lit);
   const canRevive = engine.reviveCount < 2;
   const bonusSteps = engine.reviveCount === 0 ? 5 : 8;
-  const bonusGift = engine.reviveCount === 0 ? '折光棱镜' : '星辰图腾';
+  const bonusGift = i18n.t(engine.reviveCount === 0 ? 'giftPrism' : 'giftTotem');
 
   modalEmblem.textContent = '◇';
-  modalTitle.textContent = remain <= 2 ? `仅差 ${remain} 格即可登碑！` : '步数已尽';
+  modalTitle.textContent = remain <= 2 ? i18n.t('failAlmost', { remain }) : i18n.t('failTitle');
   modalDesc.textContent = canRevive
-    ? `当前圣路已点亮 ${prog.lit} / ${prog.total} 格。星辉续缘可获 +${bonusSteps} 步与 1 枚「${bonusGift}」！`
-    : '善用机关变阵触发「灵光返步」可节省宝贵步数。';
+    ? i18n.t('failDescCanRevive', { lit: prog.lit, total: prog.total, steps: bonusSteps, gift: bonusGift })
+    : i18n.t('failDescNoRevive');
 
   modalMetrics.innerHTML = `
-    <div class="metric-box"><div class="metric-val">${prog.lit}/${prog.total}</div><div class="metric-lbl">圣路进度</div></div>
-    <div class="metric-box"><div class="metric-val">${engine.score}</div><div class="metric-lbl">当前共鸣</div></div>
-    <div class="metric-box"><div class="metric-val">${engine.illusionMatches}</div><div class="metric-lbl">错觉连消</div></div>
+    <div class="metric-box"><div class="metric-val">${prog.lit}/${prog.total}</div><div class="metric-lbl">${i18n.t('metricPath')}</div></div>
+    <div class="metric-box"><div class="metric-val">${engine.score}</div><div class="metric-lbl">${i18n.t('metricCurScore')}</div></div>
+    <div class="metric-box"><div class="metric-val">${engine.illusionMatches}</div><div class="metric-lbl">${i18n.t('metricIllusion')}</div></div>
   `;
 
   modalButtons.innerHTML = '';
   if (canRevive) {
     const btnRevive = document.createElement('button');
     btnRevive.className = 'btn-gold';
-    btnRevive.textContent = `✦ 星辉续缘 (+${bonusSteps}步 赠${bonusGift})`;
+    btnRevive.textContent = i18n.t('btnStarlightRevive', { steps: bonusSteps, gift: bonusGift });
     btnRevive.addEventListener('click', () => handleStarlightRevive());
     modalButtons.appendChild(btnRevive);
   }
 
   const btnReplay = document.createElement('button');
   btnReplay.className = 'btn-primary';
-  btnReplay.textContent = '↺ 重玩本关';
+  btnReplay.textContent = i18n.t('btnReplay');
   btnReplay.addEventListener('click', () => {
     sound.playSelect();
     resultModal.classList.add('hidden');
@@ -540,7 +631,7 @@ function loadLevel(index, { openingBlessing = false } = {}) {
     renderer.computeCamera(engine);
   }
 
-  setWhisper(openingBlessing ? '已获得开局星辉祝福：+2 步与 1 枚折光棱镜！' : lvl.whisper);
+  setWhisperKey(openingBlessing ? 'whisperOpeningBlessing' : null);
   buildMechanismControls();
   updateHUD();
   persistSave();
@@ -687,7 +778,7 @@ function spawnSpecialVFX(triggeredSpecials, targetCells = []) {
   }
 }
 
-// --- Core Actions (100% Synced with WX Edition) ---
+// --- Core Actions ---
 
 async function handleSlide(platformId, delta) {
   if (state.phase !== 'idle') return;
@@ -729,11 +820,11 @@ async function handleSlide(platformId, delta) {
     pulseMovesPill();
     platform.vibrate('medium');
     const anchor = Array.from(match.cells)[0];
-    const msg = isElevator
-      ? (plan.length > 1 ? '✦ 升降双柱错觉消！返步' : '✦ 升空视错觉消！返步')
-      : (plan.length > 1 ? '✦ 双桥错觉消！步数返还' : '✦ 错觉连消！步数返还');
-    spawnPopup(anchor, msg, '#ffe58f', 17);
-    setWhisper('精妙的视错觉拼接！机关变阵直接消除返还本次步数。');
+    const msgKey = isElevator
+      ? (plan.length > 1 ? 'popIllusionDualElev' : 'popIllusionElev')
+      : (plan.length > 1 ? 'popIllusionDualSlide' : 'popIllusionSlide');
+    spawnPopup(anchor, i18n.t(msgKey), '#ffe58f', 17);
+    setWhisperKey('whisperIllusionSlide');
     updateHUD();
     await resolveCascadeLoop([], null, true);
   }
@@ -777,8 +868,8 @@ async function handleRotate(platformId, dir) {
     pulseMovesPill();
     platform.vibrate('medium');
     const anchor = Array.from(match.cells)[0];
-    spawnPopup(anchor, plan.length > 1 ? '✦ 双塔齿轮错觉消！返步' : '✦ 回旋错觉消！步数返还', '#ffe58f', 17);
-    setWhisper('绝佳的立体回旋！触发错觉消除并返还本次步数。');
+    spawnPopup(anchor, i18n.t(plan.length > 1 ? 'popIllusionDualRot' : 'popIllusionRot'), '#ffe58f', 17);
+    setWhisperKey('whisperIllusionRot');
     updateHUD();
     await resolveCascadeLoop([], null, true);
   }
@@ -839,13 +930,11 @@ async function handleSwap(a, b, { freeHand = false } = {}) {
   if (!freeHand) {
     engine.movesLeft = Math.max(0, engine.movesLeft - 1);
     engine.movesUsed += 1;
-    if (a.y !== b.y) {
-      setWhisper('跨层交换成功！视错觉接缝上的石砖可自由换位。');
-    }
+    if (a.y !== b.y) setWhisperKey('whisperCrossSwap');
   } else {
     state.inventory.hand = Math.max(0, state.inventory.hand - 1);
     persistSave();
-    spawnPopup(b, '⇄ 神之手换位！', '#ffe699', 16);
+    spawnPopup(b, i18n.t('popHandSwap'), '#ffe699', 16);
   }
 
   updateHUD();
@@ -895,20 +984,20 @@ async function resolveCascadeLoop(pivotCells = [], specialSwapTrigger = null, fr
     const centerCell = Array.from(toClear)[Math.floor(toClear.size / 2)];
     if (hasSkillTrigger) {
       const sp0 = triggeredSpecials[0];
-      const spTitle = sp0.type === 'cross_beam' ? '★ 空间共振爆发！'
-        : (sp0.type === 'totem' || sp0.type === 'totem_burst') ? '★ 星辰图腾圣光！'
-        : sp0.type === 'bell' ? '◈ 回响圣钟震荡！'
-        : '✧ 折光棱镜贯通！';
-      spawnPopup(sp0.cell, spTitle, '#fff6bf', 18);
+      const spKey = sp0.type === 'cross_beam' ? 'popSkillCross'
+        : (sp0.type === 'totem' || sp0.type === 'totem_burst') ? 'popSkillTotem'
+        : sp0.type === 'bell' ? 'popSkillBell'
+        : 'popSkillPrism';
+      spawnPopup(sp0.cell, i18n.t(spKey), '#fff6bf', 18);
     } else if (combo >= 2) {
-      spawnPopup(centerCell, `连锁 ×${combo}`, '#ffe9a8', 17);
+      spawnPopup(centerCell, i18n.t('popCombo', { n: combo }), '#ffe9a8', 17);
     } else if (isIllusion && !fromMechanism) {
-      spawnPopup(centerCell, '✦ 跨层错觉消！', '#ffe699', 16);
+      spawnPopup(centerCell, i18n.t('popCrossLayer'), '#ffe699', 16);
     }
 
     for (const sp of match.spawns) {
-      const label = sp.special === 'totem' ? '★ 星辰图腾降临！' : sp.special === 'bell' ? '◈ 回响圣钟凝聚！' : '✧ 折光棱镜凝聚！';
-      spawnPopup(sp.cell, label, '#ffffff', 16);
+      const labelKey = sp.special === 'totem' ? 'popSpawnTotem' : sp.special === 'bell' ? 'popSpawnBell' : 'popSpawnPrism';
+      spawnPopup(sp.cell, i18n.t(labelKey), '#ffffff', 16);
     }
 
     if (hasSkillTrigger) await sleep(220);
@@ -939,7 +1028,7 @@ async function resolveCascadeLoop(pivotCells = [], specialSwapTrigger = null, fr
       sound.playCrowShoo();
       for (const crowCell of shooedCrows) {
         spawnCrowFeathers(crowCell);
-        spawnPopup(crowCell, '乌鸦惊飞！', '#ffd782', 15);
+        spawnPopup(crowCell, i18n.t('popCrowShoo'), '#ffd782', 15);
       }
     }
     if (peeledStacks.length > 0) {
@@ -950,11 +1039,11 @@ async function resolveCascadeLoop(pivotCells = [], specialSwapTrigger = null, fr
         }
       });
       if (peeledStacks.length >= 2) {
-        spawnPopup(peeledStacks[0], `叠砖揭层 ×${peeledStacks.length}`, '#fff0be', 15);
+        spawnPopup(peeledStacks[0], i18n.t('popPeelStacks', { n: peeledStacks.length }), '#fff0be', 15);
       }
     }
     for (const ds of crackedDoubleSeals) {
-      spawnPopup(ds, '重封碎裂 (1/2)', '#ffdfa0', 14);
+      spawnPopup(ds, i18n.t('popDoubleCrack'), '#ffdfa0', 14);
     }
 
     if (match.spawns.length > 0) {
@@ -1055,7 +1144,7 @@ async function walkTravelerAlong(pathCells, { finishAtShrine = false } = {}) {
 async function checkEndState() {
   const prog = engine.getPathProgress();
   if (!prog.connected && prog.allSpineLit) {
-    setWhisper('圣路已点亮！移动机关接通桥梁，寻光者即可登碑！');
+    setWhisperKey('whisperPathLitNeedBridge');
   }
 
   const victoryPath = engine.findVictoryPath();
@@ -1069,7 +1158,7 @@ async function checkEndState() {
     const dest = adv.path[adv.path.length - 1];
     if (dest !== engine.travelerCell) {
       await walkTravelerAlong(adv.path, { finishAtShrine: false });
-      spawnPopup(dest, '✦ 寻光者沿金路前行', '#fff4bd', 14);
+      spawnPopup(dest, i18n.t('popTravelerWalk'), '#fff4bd', 14);
     }
   }
 
@@ -1084,7 +1173,7 @@ async function checkEndState() {
 
   if (!engine.findHint()) {
     engine.shuffleUnlockedTiles();
-    spawnPopup({ x: platform.width * 0.5, y: platform.height * 0.44 }, '星阵自动重排 ✦', '#fff2c2', 18);
+    spawnPopup({ x: platform.width * 0.5, y: platform.height * 0.44 }, i18n.t('popAutoShuffle'), '#fff2c2', 18);
   }
 
   state.phase = 'idle';
@@ -1092,7 +1181,7 @@ async function checkEndState() {
 }
 
 async function runVictorySequence(pathCells) {
-  setWhisper('金色圣路已贯通！寻光者正跨越不可能之桥登碑……');
+  setWhisperKey('whisperVictoryWalk');
   await walkTravelerAlong(pathCells, { finishAtShrine: true });
 
   state.phase = 'victory';
@@ -1134,23 +1223,23 @@ async function handleToolClick(toolName) {
     state.hint = engine.findHint();
     if (!state.hint) {
       engine.shuffleUnlockedTiles();
-      setWhisper('已为你自动重排星阵！');
+      setWhisperKey('whisperHintReshuffled');
       updateHUD();
       return;
     }
     if (state.hint.type === 'slide') {
       const p = engine.getPlatform(state.hint.platformId);
       if (p && p.axis === 'q') {
-        setWhisper(state.hint.delta < 0 ? '提示：点击「↗ 前移」推动纵移浮桥！' : '提示：点击「后移 ↙」推动纵移浮桥！');
+        setWhisperKey(state.hint.delta < 0 ? 'whisperHintSlideQFwd' : 'whisperHintSlideQBack');
       } else {
-        setWhisper(state.hint.delta > 0 ? '提示：向右下方滑动金色浮桥！' : '提示：向左上方滑动金色浮桥！');
+        setWhisperKey(state.hint.delta > 0 ? 'whisperHintSlidePRight' : 'whisperHintSlidePLeft');
       }
     } else if (state.hint.type === 'elevate') {
-      setWhisper(state.hint.delta > 0 ? '提示：升起金色垂直碑柱，在半空拼出视错觉！' : '提示：降下金色垂直碑柱，连接下方阶梯！');
+      setWhisperKey(state.hint.delta > 0 ? 'whisperHintElevUp' : 'whisperHintElevDown');
     } else if (state.hint.type === 'rotate') {
-      setWhisper(state.hint.dir > 0 ? '提示：顺时针旋转中央尖塔！' : '提示：逆时针旋转中央尖塔！');
+      setWhisperKey(state.hint.dir > 0 ? 'whisperHintRotCW' : 'whisperHintRotCCW');
     } else {
-      setWhisper('提示：交换高亮的两块石砖！');
+      setWhisperKey('whisperHintSwap');
     }
     updateMechanismButtonsState();
     return;
@@ -1166,14 +1255,14 @@ async function handleToolClick(toolName) {
     state.activeTool = null;
     state.handFirstCell = null;
     state.selectedCell = null;
-    setWhisper(engine.config.whisper);
+    setWhisperKey(null);
     updateHUD();
     return;
   }
 
   if (state.inventory[toolName] <= 0) {
-    const names = { hammer: '圣光星锤 充能 +1', hand: '神之手 充能 +1', shuffle: '星阵洗牌 充能 +1' };
-    await runStarlightRecharge(names[toolName]);
+    const keyMap = { hammer: 'rechargeHammer', hand: 'rechargeHand', shuffle: 'rechargeShuffle' };
+    await runStarlightRecharge(i18n.t(keyMap[toolName]));
     state.inventory[toolName] += 1;
     persistSave();
     sound.playSpecial();
@@ -1185,8 +1274,8 @@ async function handleToolClick(toolName) {
     engine.shuffleUnlockedTiles();
     sound.playSpecial();
     platform.vibrate('medium');
-    spawnPopup({ x: platform.width * 0.5, y: platform.height * 0.45 }, '✧ 星阵重排完成！', '#ffe699', 18);
-    setWhisper('星阵已重新排列，快寻找新的错觉连消吧！');
+    spawnPopup({ x: platform.width * 0.5, y: platform.height * 0.45 }, i18n.t('popShuffleDone'), '#ffe699', 18);
+    setWhisperKey('whisperShuffleDone');
     updateHUD();
     return;
   }
@@ -1195,19 +1284,17 @@ async function handleToolClick(toolName) {
   state.activeTool = toolName;
   state.selectedCell = null;
   state.handFirstCell = null;
-  setWhisper(toolName === 'hammer'
-    ? '圣光星锤已就绪：点击任意 1 格直接破障并点亮金路！'
-    : '神之手已就绪：依次点击任意 2 块砖即可无视距离强行互换！');
+  setWhisperKey(toolName === 'hammer' ? 'whisperHammerReady' : 'whisperHandReady');
   updateHUD();
 }
 
 async function handleStarlightRevive() {
   const bonusSteps = engine.reviveCount === 0 ? 5 : 8;
   const giftType = engine.reviveCount === 0 ? 'prism_q' : 'totem';
-  const giftName = engine.reviveCount === 0 ? '折光棱镜' : '星辰图腾';
+  const giftName = i18n.t(engine.reviveCount === 0 ? 'giftPrism' : 'giftTotem');
 
   resultModal.classList.add('hidden');
-  await runStarlightRecharge(`星辉续缘：+${bonusSteps} 步并赠「${giftName}」`);
+  await runStarlightRecharge(i18n.t('rechargeRevive', { steps: bonusSteps, gift: giftName }));
 
   engine.reviveCount += 1;
   engine.movesLeft += bonusSteps;
@@ -1217,9 +1304,9 @@ async function handleStarlightRevive() {
   pulseMovesPill();
   sound.playVictory();
   platform.vibrate('medium');
-  setWhisper(`续缘成功！获得 +${bonusSteps} 步与 1 枚「${giftName}」！`);
+  setWhisperKey('whisperReviveOk', { steps: bonusSteps, gift: giftName });
   if (giftedCell) {
-    spawnPopup(giftedCell, `✦ 获赠${giftName}`, '#ffe699', 17);
+    spawnPopup(giftedCell, i18n.t('popGiftReceived', { gift: giftName }), '#ffe699', 17);
   }
   updateHUD();
 }
@@ -1246,9 +1333,9 @@ async function handleCameraRotate(dir) {
   updateCameraResetUI();
 
   if (!renderer.isCanonicalView()) {
-    setWhisper(`自由观察视角 ${state.cameraSteps * 90}°（不消耗步数），点「回正」或按空格返回错觉视角！`);
+    setWhisperKey('whisperCamFree', { deg: state.cameraSteps * 90 });
   } else {
-    setWhisper(engine.config.whisper);
+    setWhisperKey(null);
   }
 }
 
@@ -1276,30 +1363,28 @@ async function handleCameraReset() {
   renderer.setZoom(1.0);
   state.cameraBusy = false;
   updateCameraResetUI();
-  setWhisper(engine.config.whisper);
+  setWhisperKey(null);
 }
 
 function exportPostcard() {
   const srcCanvas = state.rendererMode === 'webgl' ? canvasWebGL : canvas2D;
   const overlay = state.rendererMode === 'webgl' ? canvasOverlay : null;
-  // Ensure fresh frame before capture
   renderer.renderWorld(engine, state, nowMs());
+  const lvlTitle = i18n.getLevelTitle(engine.config);
   const ok = platform.downloadPostcard(srcCanvas, overlay, {
-    levelRoman: engine.config.roman,
-    levelTitle: engine.config.title,
-    movesUsed: engine.movesUsed,
-    score: engine.score,
-    rendererLabel: renderer.label
+    titleText: i18n.t('postcardTitle', { roman: engine.config.roman, title: lvlTitle }),
+    metaText: i18n.t('postcardMeta', { moves: engine.movesUsed, score: engine.score, renderer: renderer.label }),
+    fileName: `illusion-match-${engine.config.id}-${i18n.getLang()}.png`
   });
   spawnPopup(
     { x: platform.width * 0.5, y: platform.height * 0.35 },
-    ok ? '❖ 碑廊明信片 PNG 已保存' : '保存明信片失败',
+    i18n.t(ok ? 'popPostcardSaved' : 'popPostcardFail'),
     '#ffe699',
     15
   );
 }
 
-// --- Pointer Input on Canvas (Supports Both WebGL 3D Free Orbit & 2D Snapped View!) ---
+// --- Pointer Input on Canvas ---
 
 function bindCanvasPointerEvents(canvasEl) {
   let activePointerId = null;
@@ -1310,6 +1395,7 @@ function bindCanvasPointerEvents(canvasEl) {
   };
 
   canvasEl.addEventListener('pointerdown', (e) => {
+    elLangMenu.classList.add('hidden');
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     sound.ensureContext();
     state.idleSeconds = 0;
@@ -1343,17 +1429,10 @@ function bindCanvasPointerEvents(canvasEl) {
       state.selectedCell = null;
       if (state.activeTool === 'guide') {
         state.activeTool = null;
-        setWhisper(engine.config.whisper);
+        setWhisperKey(null);
         updateHUD();
       }
-      state.pointerDown = {
-        kind: 'sky',
-        startX: x,
-        startY: y,
-        lastX: x,
-        lastY: y,
-        acted: false
-      };
+      state.pointerDown = { kind: 'sky', startX: x, startY: y, lastX: x, lastY: y, acted: false };
     }
   });
 
@@ -1369,7 +1448,6 @@ function bindCanvasPointerEvents(canvasEl) {
 
     if (down.kind === 'sky') {
       if (state.rendererMode === 'webgl') {
-        // True smooth 360° WebGL 3D orbit + pitch tilt!
         const stepX = x - down.lastX;
         const stepY = y - down.lastY;
         down.lastX = x;
@@ -1433,16 +1511,16 @@ function bindCanvasPointerEvents(canvasEl) {
       state.waves.push({ x: tPos.x, y: tPos.y, radius: 6, maxRadius: 34, color: '#ffe999', life: 0.75 });
       if (reachable.size === 0) {
         state.activeTool = null;
-        spawnPopup({ x: tPos.x, y: tPos.y - 26 }, '先铺亮身旁的金色圣路吧 ✦', '#fff2c2', 14);
-        setWhisper('消除点亮相邻的暗色石板，即可铺出金色圣路引导小人前行！');
+        spawnPopup({ x: tPos.x, y: tPos.y - 26 }, i18n.t('popTravelerNoPath'), '#fff2c2', 14);
+        setWhisperKey('whisperTravelerNoPath');
       } else if (state.activeTool === 'guide') {
         state.activeTool = null;
-        setWhisper(engine.config.whisper);
+        setWhisperKey(null);
       } else {
         state.activeTool = 'guide';
         state.selectedCell = null;
-        spawnPopup({ x: tPos.x, y: tPos.y - 26 }, '点击发光金路带我走！', '#fff5cc', 14);
-        setWhisper('引领寻光者：点击任意发光的金色圣路（或终点星碑）即可移动过去！');
+        spawnPopup({ x: tPos.x, y: tPos.y - 26 }, i18n.t('popTravelerGuide'), '#fff5cc', 14);
+        setWhisperKey('whisperTravelerGuide');
       }
       updateHUD();
       return;
@@ -1456,7 +1534,7 @@ function bindCanvasPointerEvents(canvasEl) {
       } else {
         sound.playSelect();
         const sPos = renderer.projectPQ(engine.shrine.p + 0.5, engine.shrine.q + 0.5, 0.25, engine.shrine.y);
-        spawnPopup({ x: sPos.x, y: sPos.y - 22 }, '金色圣路尚未直达星碑', '#ffe299', 14);
+        spawnPopup({ x: sPos.x, y: sPos.y - 22 }, i18n.t('popShrineUnreached'), '#ffe299', 14);
       }
       return;
     }
@@ -1485,10 +1563,10 @@ function bindCanvasPointerEvents(canvasEl) {
           await walkTravelerAlong(walkPath, { finishAtShrine: false });
           const vPath = engine.findVictoryPath();
           if (vPath) await runVictorySequence(vPath);
-          else setWhisper('寻光者已抵达此处！继续铺路或移动机关带他前进吧。');
+          else setWhisperKey('whisperTravelerArrived');
         } else {
           sound.playInvalid();
-          spawnPopup(cell, '仅可沿连通的金色圣路移动', '#ffdca8', 13);
+          spawnPopup(cell, i18n.t('popGuideInvalid'), '#ffdca8', 13);
         }
         return;
       }
@@ -1503,8 +1581,8 @@ function bindCanvasPointerEvents(canvasEl) {
         spawnTileParticles(cell, 2, 18);
         const p = renderer.projectPQ(cell.p + 0.5, cell.q + 0.5, 0.2, cell.y);
         state.waves.push({ x: p.x, y: p.y, radius: 8, maxRadius: renderer.tileSize * 1.9, color: '#ffe699', life: 0.95 });
-        spawnPopup(cell, '✦ 圣光星锤点亮！', '#ffe699', 16);
-        setWhisper(engine.config.whisper);
+        spawnPopup(cell, i18n.t('popHammerHit'), '#ffe699', 16);
+        setWhisperKey(null);
         updateHUD();
         await checkEndState();
         return;
@@ -1515,7 +1593,7 @@ function bindCanvasPointerEvents(canvasEl) {
           state.handFirstCell = cell;
           state.selectedCell = cell;
           sound.playSelect();
-          setWhisper('神之手：再点击任意第 2 块石砖完成互换！');
+          setWhisperKey('whisperHandSecond');
         } else if (state.handFirstCell === cell) {
           state.handFirstCell = null;
           state.selectedCell = null;
@@ -1527,7 +1605,7 @@ function bindCanvasPointerEvents(canvasEl) {
 
       if (cell.locked || cell.crow) {
         sound.playInvalid();
-        spawnPopup(cell, cell.crow ? '在乌鸦身旁消除即可惊飞' : '靠机关凑消或星锤解锁', '#ffdca8', 13);
+        spawnPopup(cell, i18n.t(cell.crow ? 'popCrowBlocked' : 'popLockBlocked'), '#ffdca8', 13);
         return;
       }
       if (!state.selectedCell) {
@@ -1548,7 +1626,6 @@ function bindCanvasPointerEvents(canvasEl) {
   canvasEl.addEventListener('pointerup', finishPointer);
   canvasEl.addEventListener('pointercancel', finishPointer);
 
-  // Subtle hover cursor feedback
   canvasEl.addEventListener('pointermove', (e) => {
     if (activePointerId !== null || state.phase !== 'idle') return;
     const { x, y } = toLocal(e);
@@ -1561,7 +1638,6 @@ function bindCanvasPointerEvents(canvasEl) {
     }
   });
 
-  // Mouse wheel smooth zoom
   canvasEl.addEventListener('wheel', (e) => {
     e.preventDefault();
     const delta = e.deltaY < 0 ? 0.08 : -0.08;
@@ -1594,7 +1670,7 @@ btnModeWebGL.addEventListener('click', () => {
   if (state.rendererMode === 'webgl') return;
   sound.playSelect();
   initRenderer('webgl');
-  spawnModeToast('✦ 已切换至 WebGL 3D 渲染引擎');
+  spawnModeToast(i18n.t('popSwitchedWebGL'));
 });
 
 btnModeHTML.addEventListener('click', () => {
@@ -1602,7 +1678,21 @@ btnModeHTML.addEventListener('click', () => {
   if (state.rendererMode === 'html2d') return;
   sound.playSelect();
   initRenderer('html2d');
-  spawnModeToast('✦ 已切换至 HTML5 Canvas 2D 引擎');
+  spawnModeToast(i18n.t('popSwitchedHTML'));
+});
+
+btnLang.addEventListener('click', (e) => {
+  e.stopPropagation();
+  sound.ensureContext();
+  sound.playSelect();
+  renderLangMenu();
+  elLangMenu.classList.toggle('hidden');
+});
+
+document.addEventListener('click', (e) => {
+  if (!elLangMenu.classList.contains('hidden') && !btnLang.contains(e.target) && !elLangMenu.contains(e.target)) {
+    elLangMenu.classList.add('hidden');
+  }
 });
 
 btnLevels.addEventListener('click', () => { sound.playSelect(); openLevelsDrawer(); });
@@ -1633,13 +1723,13 @@ toolShuffle.addEventListener('click', () => handleToolClick('shuffle'));
 toolHint.addEventListener('click', () => handleToolClick('hint'));
 toolRestart.addEventListener('click', () => handleToolClick('restart'));
 
-// Keyboard Shortcuts
 window.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const key = e.key.toLowerCase();
   if (key === 'escape') {
     levelsModal.classList.add('hidden');
     helpModal.classList.add('hidden');
+    elLangMenu.classList.add('hidden');
     state.activeTool = null;
     state.selectedCell = null;
     updateHUD();
@@ -1730,17 +1820,18 @@ function loop() {
   requestAnimationFrame(loop);
 }
 
-// Expose debug hook for automated verification & inspection
 window.__ILLUSION_MATCH__ = {
   getEngine: () => engine,
   getRenderer: () => renderer,
   getState: () => state,
   loadLevel: (idx) => loadLevel(idx),
   switchRenderer: (mode) => initRenderer(mode),
+  i18n,
   LEVELS
 };
 
 // Boot!
 initRenderer(determineInitialMode());
 loadLevel(currentLevelIndex);
+applyStaticTranslations();
 requestAnimationFrame(loop);

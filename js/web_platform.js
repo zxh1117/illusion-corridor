@@ -66,7 +66,7 @@ class WebPlatformAdapter {
   }
 
   // Export a high-res architectural souvenir postcard PNG from WebGL / 2D Canvas
-  downloadPostcard(sourceCanvas, overlayCanvas, { levelRoman, levelTitle, movesUsed, score, rendererLabel }) {
+  downloadPostcard(sourceCanvas, overlayCanvas, { titleText, metaText, fileName }) {
     try {
       const out = document.createElement('canvas');
       const w = sourceCanvas.width || 1000;
@@ -89,18 +89,19 @@ class WebPlatformAdapter {
       ctx.fillRect(0, h - bandH * 1.4, w, bandH * 1.4);
 
       const scale = Math.max(1, w / 960);
+      const fontStack = '"PingFang SC", "Noto Sans SC", "Hiragino Kaku Gothic ProN", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif';
       ctx.fillStyle = '#ffe599';
-      ctx.font = `700 ${Math.round(24 * scale)}px "PingFang SC", "Noto Sans SC", system-ui, sans-serif`;
+      ctx.font = `700 ${Math.round(24 * scale)}px ${fontStack}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`错位碑廊 · 第 ${levelRoman} 幕「${levelTitle}」`, Math.round(32 * scale), h - bandH * 0.56);
+      ctx.fillText(titleText, Math.round(32 * scale), h - bandH * 0.56);
 
       ctx.fillStyle = 'rgba(255, 248, 232, 0.85)';
-      ctx.font = `500 ${Math.round(14 * scale)}px "PingFang SC", "Noto Sans SC", system-ui, sans-serif`;
-      ctx.fillText(`步数 ${movesUsed} · 共鸣 ${score} · ${rendererLabel}`, Math.round(32 * scale), h - bandH * 0.24);
+      ctx.font = `500 ${Math.round(14 * scale)}px ${fontStack}`;
+      ctx.fillText(metaText, Math.round(32 * scale), h - bandH * 0.24);
 
       const link = document.createElement('a');
-      link.download = `illusion-match-${levelRoman}-${levelTitle}.png`;
+      link.download = fileName || 'illusion-match-postcard.png';
       link.href = out.toDataURL('image/png');
       link.click();
       return true;

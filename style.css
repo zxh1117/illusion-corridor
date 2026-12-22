@@ -9,7 +9,7 @@
   --gold-bright: #ffd978;
   --teal-accent: #2ba89e;
   --coral-accent: #d95d4e;
-  --font-sans: "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --font-sans: "PingFang SC", "Noto Sans SC", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Apple SD Gothic Neo", "Malgun Gothic", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
 }
 
 * {
@@ -265,6 +265,63 @@ html, body {
 
 .icon-btn.muted .sound-wave {
   opacity: 0.2;
+}
+
+/* Language Switcher Dropdown */
+.lang-wrap {
+  position: relative;
+}
+
+.lang-btn {
+  padding: 0 11px;
+  gap: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.lang-menu {
+  position: absolute;
+  top: calc(100% + 7px);
+  right: 0;
+  min-width: 118px;
+  padding: 5px;
+  border-radius: 15px;
+  background: rgba(255, 253, 248, 0.96);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 14px 36px rgba(14, 20, 38, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  z-index: 30;
+}
+
+.lang-option {
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-primary);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 7px 11px;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.lang-option:hover {
+  background: rgba(42, 55, 90, 0.09);
+}
+
+.lang-option.active {
+  background: #2b3757;
+  color: #ffe299;
 }
 
 /* --- Whisper Bar --- */

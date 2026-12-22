@@ -1,6 +1,6 @@
 # 错位碑廊 · Illusion Match (WebGL 3D & HTML5 Canvas 2D)
 
-一款融合《纪念碑谷》视错觉几何建筑与多层三消玩法的治愈系网页解谜游戏。**零外部依赖、纯原生 ES Modules**，同时提供 **WebGL 3D 实时光影引擎** 与 **HTML5 Canvas 2D 矢量等轴引擎**，并与微信小游戏版 100% 同步全部 **10 章 100 幕** 手工关卡。
+一款融合《纪念碑谷》视错觉几何建筑与多层三消玩法的治愈系网页解谜游戏。**零外部依赖、纯原生 ES Modules**，同时提供 **WebGL 3D 实时光影引擎** 与 **HTML5 Canvas 2D 矢量等轴引擎**，内置 **中文 / English / 日本語 / 한국어** 四语界面切换，并与微信小游戏版 100% 同步全部 **10 章 100 幕** 手工关卡。
 
 ![错位碑廊封面](assets/icon.jpg)
 
@@ -13,7 +13,7 @@
 | `html.html` | **HTML5 Canvas 2D 引擎** | 与微信小游戏版完全一致的矢量等轴渲染，兼容所有浏览器与低配设备 |
 | `tools/audit100.html` | **100 关自动化数学校验工具** | 校验全部 100 幕无开局自消、无重叠、星门成对、首步可解且可通关 |
 
-> 支持通过 URL 参数指定引擎：`?mode=webgl` 或 `?mode=html`。
+> 支持通过 URL 参数指定引擎与语言：`?mode=webgl` / `?mode=html`，`?lang=zh` / `en` / `ja` / `ko`。
 
 ## 核心玩法与特色
 
@@ -75,6 +75,7 @@ python3 -m http.server 8126
     ├── levels_ext.js       # 第 3–5 章关卡蓝图
     ├── levels_ch6_10.js    # 第 6–10 章关卡蓝图
     ├── audio.js            # 五声音阶 Web Audio 合成器
+    ├── i18n.js             # 中 / 英 / 日 / 韩 四语本地化与 100 幕多语标题库
     ├── web_platform.js     # Web 存档、适配与明信片 PNG 导出
     ├── renderer_webgl.js   # 原生 WebGL 3D GLSL 着色器与网格渲染引擎
     ├── renderer2d.js       # HTML5 Canvas 2D 矢量等轴渲染引擎

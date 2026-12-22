@@ -2111,7 +2111,7 @@ export class WebGLMonumentRenderer {
     for (const pop of state.popups) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, pop.life * 1.6);
-      ctx.font = `700 ${pop.size || 16}px "PingFang SC", "Noto Sans SC", system-ui, sans-serif`;
+      ctx.font = `700 ${pop.size || 16}px "PingFang SC", "Noto Sans SC", "Hiragino Kaku Gothic ProN", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = 'rgba(18, 24, 42, 0.52)';

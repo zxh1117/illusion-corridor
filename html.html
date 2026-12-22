@@ -26,15 +26,19 @@
       </div>
 
       <div class="stats-group">
-        <div class="stat-pill" id="pill-moves"><span class="stat-label">步数</span><span class="stat-value" id="moves-value">12</span></div>
+        <div class="stat-pill" id="pill-moves"><span class="stat-label" id="label-moves">步数</span><span class="stat-value" id="moves-value">12</span></div>
         <div class="stat-pill" id="pill-path"><span class="stat-label" id="path-label">圣路</span><span class="stat-value" id="path-value">0 / 6</span></div>
-        <div class="stat-pill"><span class="stat-label">共鸣</span><span class="stat-value" id="score-value">0</span></div>
+        <div class="stat-pill" id="pill-score"><span class="stat-label" id="label-score">共鸣</span><span class="stat-value" id="score-value">0</span></div>
       </div>
 
       <div class="actions-group">
         <div class="renderer-switch" role="group" aria-label="渲染引擎切换">
           <button class="mode-btn" id="btn-mode-webgl">WebGL 3D</button>
           <button class="mode-btn active" id="btn-mode-html">HTML5 2D</button>
+        </div>
+        <div class="lang-wrap">
+          <button class="icon-btn lang-btn" id="btn-lang" title="切换语言 / Language">🌐 <span id="lang-current">中文</span></button>
+          <div class="lang-menu hidden" id="lang-menu" role="menu"></div>
         </div>
         <button class="icon-btn" id="btn-postcard" title="保存当前碑廊明信片 PNG (P)">❖</button>
         <button class="icon-btn" id="btn-sound" title="开关音效 (M)" aria-label="开关音效">
@@ -69,11 +73,11 @@
       <div class="mech-controls" id="mech-controls"></div>
 
       <div class="tool-dock">
-        <button class="tool-btn" id="tool-hammer"><span class="tool-icon">✦</span><span class="tool-label">星锤</span><span class="tool-badge" id="badge-hammer">3</span></button>
-        <button class="tool-btn" id="tool-hand"><span class="tool-icon">⇄</span><span class="tool-label">神手</span><span class="tool-badge" id="badge-hand">3</span></button>
-        <button class="tool-btn" id="tool-shuffle"><span class="tool-icon">✧</span><span class="tool-label">洗牌</span><span class="tool-badge" id="badge-shuffle">3</span></button>
-        <button class="tool-btn" id="tool-hint"><span class="tool-icon">◈</span><span class="tool-label">提示</span></button>
-        <button class="tool-btn" id="tool-restart"><span class="tool-icon">↺</span><span class="tool-label">重来</span></button>
+        <button class="tool-btn" id="tool-hammer"><span class="tool-icon">✦</span><span class="tool-label" id="label-tool-hammer">星锤</span><span class="tool-badge" id="badge-hammer">3</span></button>
+        <button class="tool-btn" id="tool-hand"><span class="tool-icon">⇄</span><span class="tool-label" id="label-tool-hand">神手</span><span class="tool-badge" id="badge-hand">3</span></button>
+        <button class="tool-btn" id="tool-shuffle"><span class="tool-icon">✧</span><span class="tool-label" id="label-tool-shuffle">洗牌</span><span class="tool-badge" id="badge-shuffle">3</span></button>
+        <button class="tool-btn" id="tool-hint"><span class="tool-icon">◈</span><span class="tool-label" id="label-tool-hint">提示</span></button>
+        <button class="tool-btn" id="tool-restart"><span class="tool-icon">↺</span><span class="tool-label" id="label-tool-restart">重来</span></button>
       </div>
     </footer>
 
@@ -102,14 +106,8 @@
     <div class="modal-backdrop hidden" id="help-modal">
       <div class="modal-card help-card">
         <div class="modal-emblem">◈</div>
-        <h2>错位碑廊 · HTML5 2D 玩法指引</h2>
-        <ul class="help-list">
-          <li><strong>眼前相连，即是相邻</strong>：拖动金色浮桥、升降垂直碑柱或旋转尖塔，让不同高度的同色音块拼成一线。</li>
-          <li><strong>灵光返步</strong>：移动机关后直接触发三消将自动返还本次步数！</li>
-          <li><strong>五声音阶琴块</strong>：五种纯色对应 Do / Re / Mi / Sol / La，消除奏出治愈旋律。</li>
-          <li><strong>金色圣路 &amp; 寻光者</strong>：点亮圣路自动引导寻光者前行，直达星碑即通关。</li>
-          <li><strong>双引擎切换</strong>：随时点击右上角切换 <strong>WebGL 3D</strong> 与 <strong>HTML5 2D</strong>，关卡状态完整保留。</li>
-        </ul>
+        <h2 id="help-title">错位碑廊 · 玩法指引</h2>
+        <ul class="help-list" id="help-list"></ul>
         <div class="modal-buttons"><button class="btn-primary" id="btn-close-help">继续探索</button></div>
       </div>
     </div>
