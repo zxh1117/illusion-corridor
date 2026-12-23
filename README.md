@@ -4,6 +4,13 @@
 
 ![错位碑廊封面](assets/icon.jpg)
 
+## 在线试玩（GitHub Pages）
+
+- **统一入口（默认 WebGL 3D，可实时切换 HTML5 2D）**：https://zxh1117.github.io/illusion-corridor/
+- **WebGL 3D 专版**：https://zxh1117.github.io/illusion-corridor/webgl.html
+- **HTML5 Canvas 2D 专版**：https://zxh1117.github.io/illusion-corridor/html.html
+- **100 关自动化数学校验**：https://zxh1117.github.io/illusion-corridor/tools/audit100.html
+
 ## 双引擎入口
 
 | 入口文件 | 渲染引擎 | 特色说明 |
